@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HAESSN CRAFT - بغداد | حسن كرافت</title>
+    <!-- خط Cairo العربي العصري -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js 3D Engine -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Cairo', sans-serif;
+            background-color: #0f172a;
+            touch-action: none;
+        }
+        #game-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* تصميم أزرار Glassmorphism العصرية والناعمة */
+        .glass-pill {
+            background: rgba(15, 23, 42, 0.48);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        }
+
+        .glass-btn {
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+            transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+            cursor: pointer;
+        }
+        .glass-btn:hover {
+            background: rgba(30, 41, 59, 0.65);
+            border-color: rgba(255, 255, 255, 0.55);
+        }
+        .glass-btn:active, .glass-btn.active-press {
+            transform: scale(0.90);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), inset 0 0 12px rgba(255, 255, 255, 0.3);
+        }
+
+        /* ألوان توهج لطيفة للأزرار الدائرية */
+        .glow-emerald:active, .glow-emerald:hover { border-color: rgba(52, 211, 153, 0.9); box-shadow: 0 0 18px rgba(16, 185, 129, 0.45); }
+        .glow-amber:active, .glow-amber:hover { border-color: rgba(251, 191, 36, 0.9); box-shadow: 0 0 18px rgba(245, 158, 11, 0.45); }
+        .glow-sky:active, .glow-sky:hover { border-color: rgba(56, 189, 248, 0.9); box-shadow: 0 0 18px rgba(14, 165, 233, 0.45); }
+        .glow-rose:active, .glow-rose:hover { border-color: rgba(251, 113, 133, 0.9); box-shadow: 0 0 18px rgba(244, 63, 94, 0.45); }
+
+        /* عصا التحكم اللمسية (Virtual Analog Joystick) */
+        #joystick-base {
+            position: relative;
+            width: 112px;
+            height: 112px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, rgba(15,23,42,0.42) 100%);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 8px 28px rgba(0,0,0,0.32), inset 0 0 16px rgba(255,255,255,0.08);
+            touch-action: none;
+        }
+        #joystick-knob {
+            position: absolute;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.92), rgba(251,191,36,0.75));
+            border: 2px solid rgba(255,255,255,0.9);
+            box-shadow: 0 4px 14px rgba(0,0,0,0.35), 0 0 14px rgba(251,191,36,0.45);
+            pointer-events: none;
+            transition: transform 0.04s linear;
+        }
+
+        /* شريط اختيار البلوكات (Pill Hotbar) */
+        .block-dot {
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .block-dot.selected {
+            transform: scale(1.22);
+            border-color: #fde047 !important;
+            box-shadow: 0 0 14px rgba(253, 224, 71, 0.85);
+        }
+
+        /* رادار الخريطة الدائري العصري */
+        #minimap-ring {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        }
+
+        @keyframes pulseSlow {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+        .animate-pulse-slow { animation: pulseSlow 2.6s ease-in-out infinite; }
+    </style>
+</head>
+<body>
+
+    <!-- حاوية عالم بغداد ثلاثي الأبعاد -->
+    <div id="game-container"></div>
+
+    <!-- =========================================================
+         شاشة البداية العصرية (Glassmorphic Start Screen)
+    ========================================================== -->
+    <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-b from-amber-950/75 via-slate-950/80 to-slate-950/92 backdrop-blur-md p-4 text-center">
+        <div class="max-w-md w-full glass-pill rounded-[2rem] p-6 sm:p-8 border border-amber-300/35 relative overflow-hidden">
+            <!-- شريط علم العراق الرفيع في الأعلى -->
+            <div class="absolute top-0 left-0 right-0 h-2 flex">
+                <div class="flex-1 bg-red-600"></div>
+                <div class="flex-1 bg-white"></div>
+                <div class="flex-1 bg-black"></div>
+            </div>
+
+            <div class="inline-flex items-center gap-2 bg-amber-400/20 border border-amber-400/50 text-amber-300 px-4 py-1 rounded-full font-extrabold text-xs sm:text-sm mb-3 mt-1">
+                <span>🇮🇶</span> <span>بغداد المفتوحة 3D</span>
+            </div>
+
+            <h1 class="text-4xl sm:text-5xl font-black text-white tracking-tight drop-shadow-md" dir="ltr">
+                HAESSN <span class="text-amber-400">CRAFT</span>
+            </h1>
+            <p class="text-emerald-300 font-bold text-base sm:text-lg mt-1 mb-6">حسن كرافت - مغامرة بغداد (تكتك + سيارة + بناء)</p>
+
+            <div class="grid grid-cols-2 gap-2.5 text-xs font-bold text-slate-100 mb-6">
+                <div class="glass-pill rounded-2xl p-2.5 flex items-center justify-center gap-2">
+                    <span class="text-base">🛺</span><span>تكتك عراقي + سيارة</span>
+                </div>
+                <div class="glass-pill rounded-2xl p-2.5 flex items-center justify-center gap-2">
+                    <span class="text-base">🧱</span><span>بناء وتكسير 5 بلوكات</span>
+                </div>
+                <div class="glass-pill rounded-2xl p-2.5 flex items-center justify-center gap-2">
+                    <span class="text-base">👥</span><span>شخصيات بغدادية</span>
+                </div>
+                <div class="glass-pill rounded-2xl p-2.5 flex items-center justify-center gap-2">
+                    <span class="text-base">☕</span><span>عربة شاي وصمون</span>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="animate-pulse-slow w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 font-black text-xl shadow-[0_10px_28px_rgba(245,158,11,0.45)] active:scale-95 transition-transform">
+                ابدأ المغامرة الآن ✨
+            </button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         واجهة اللعب العصرية (Sleek Glassmorphic HUD)
+    ========================================================== -->
+    <div id="hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
+
+        <!-- الشريط العلوي -->
+        <div class="flex items-start justify-between gap-2">
+
+            <!-- اليمين: كبسولة العنوان والعملات + أزرار سريعة -->
+            <div class="flex flex-col items-start gap-2 pointer-events-auto">
+                <div class="glass-pill rounded-full px-3.5 py-1.5 flex items-center gap-3">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                        <span class="text-xs sm:text-sm font-black text-white" dir="ltr">HAESSN <span class="text-amber-400">CRAFT</span></span>
+                    </div>
+                    <div class="h-4 w-px bg-white/20"></div>
+                    <div class="flex items-center gap-1 text-amber-300 font-black text-sm sm:text-base" dir="ltr">
+                        <span>🪙</span><span id="cash-display">0</span>
+                    </div>
+                    <div class="h-4 w-px bg-white/20 hidden sm:block"></div>
+                    <span id="mode-pill" class="hidden sm:inline text-[11px] font-bold text-emerald-300">مشي في بغداد</span>
+                </div>
+
+                <!-- أزرار دائرية صغيرة للنهار/الليل والبوق -->
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleDayNight()" id="daynight-btn" title="تبديل الليل والنهار" class="glass-btn glow-amber w-10 h-10 rounded-full flex items-center justify-center text-lg">
+                        🌙
+                    </button>
+                    <button onclick="playHorn()" id="horn-btn" title="بوق السيارة / التكتك" class="hidden glass-btn glow-amber w-10 h-10 rounded-full flex items-center justify-center text-lg">
+                        📣
+                    </button>
+                </div>
+            </div>
+
+            <!-- اليسار: رادار دائري عصري -->
+            <div id="minimap-ring" class="w-20 h-20 sm:w-28 sm:h-28 rounded-full overflow-hidden relative pointer-events-auto p-1">
+                <canvas id="minimap" width="128" height="128" class="w-full h-full rounded-full block"></canvas>
+            </div>
+        </div>
+
+        <!-- إشعار عائم ناعم -->
+        <div id="toast-msg" class="hidden self-center glass-pill border-amber-300/50 text-amber-200 font-extrabold text-xs sm:text-sm px-4 py-1.5 rounded-full transition-all duration-200">
+        </div>
+
+        <!-- =========================================================
+             الجزء السفلي: Joystick يسار + أزرار دائرية يمين + كبسولة البلوكات
+        ========================================================== -->
+        <div class="flex flex-col gap-2.5 w-full">
+
+            <!-- كبسولة اختيار البلوكات (مرتبة وأنيقة فوق الوسط) -->
+            <div class="flex justify-center pointer-events-auto">
+                <div id="hotbar" class="glass-pill rounded-full px-2.5 py-1.5 flex items-center gap-2">
+                    <button onclick="selectBlock(0)" title="طابوق بغدادي" class="block-dot selected w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white/50 bg-[#d4a373] flex items-center justify-center text-xs shadow-inner">🧱</button>
+                    <button onclick="selectBlock(1)" title="خشب شناشيل" class="block-dot w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white/50 bg-[#7f4f24] flex items-center justify-center text-xs shadow-inner">🪵</button>
+                    <button onclick="selectBlock(2)" title="عشب أخضر" class="block-dot w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white/50 bg-[#40916c] flex items-center justify-center text-xs shadow-inner">🌿</button>
+                    <button onclick="selectBlock(3)" title="ذهب القبة" class="block-dot w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white/50 bg-[#facc15] flex items-center justify-center text-xs shadow-inner">✨</button>
+                    <button onclick="selectBlock(4)" title="ماء / زجاج" class="block-dot w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white/50 bg-[#38bdf8] flex items-center justify-center text-xs shadow-inner">💧</button>
+                </div>
+            </div>
+
+            <!-- صف التحكم الرئيسي: نستخدم dir="ltr" ليكون الجويستك يساراً والأزرار الدائرية يميناً مثل ألعاب الموبايل العالمية -->
+            <div class="flex items-end justify-between w-full px-1 pb-1" dir="ltr">
+
+                <!-- عصا التحكم اللمسية (Virtual Analog Joystick) - أسفل اليسار -->
+                <div id="joystick-base" class="pointer-events-auto">
+                    <div id="joystick-knob"></div>
+                </div>
+
+                <!-- أزرار الإجراءات الدائرية الشفافة - أسفل اليمين -->
+                <div class="relative w-44 h-36 sm:w-52 sm:h-40 pointer-events-auto">
+                    <!-- زر القفز (الكبير، أقصى اليمين بالأسفل) -->
+                    <button id="btn-jump" aria-label="قفز" class="glass-btn glow-sky absolute bottom-1 right-1 w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full flex flex-col items-center justify-center">
+                        <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+                        <span class="text-[10px] font-black leading-none mt-0.5">قفز</span>
+                    </button>
+
+                    <!-- زر البناء (بجانب القفز) -->
+                    <button onclick="placeBlockInFront()" aria-label="بناء" class="glass-btn glow-emerald absolute bottom-2 right-20 sm:right-22 w-14 h-14 rounded-full flex flex-col items-center justify-center">
+                        <span class="text-lg leading-none">🧱</span>
+                        <span class="text-[10px] font-extrabold leading-none mt-0.5">بناء</span>
+                    </button>
+
+                    <!-- زر التكسير (أعلى البناء) -->
+                    <button onclick="breakBlockInFront()" aria-label="تكسير" class="glass-btn glow-rose absolute bottom-16 right-16 sm:bottom-20 sm:right-20 w-13 h-13 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center">
+                        <span class="text-base sm:text-lg leading-none">⛏️</span>
+                        <span class="text-[9px] sm:text-[10px] font-extrabold leading-none mt-0.5">تكسير</span>
+                    </button>
+
+                    <!-- زر ركوب / نزول السيارة أو التكتك (أعلى القفز) -->
+                    <button onclick="toggleVehicle()" id="btn-vehicle" aria-label="ركوب" class="glass-btn glow-amber absolute bottom-20 right-1 sm:bottom-24 sm:right-2 w-14 h-14 rounded-full flex flex-col items-center justify-center">
+                        <span id="vehicle-icon" class="text-xl leading-none">🛺</span>
+                        <span id="vehicle-text" class="text-[9px] font-black leading-none mt-0.5">ركوب</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. نظام الصوتيات (Web Audio API) - خفيف وفوري
+        ========================================================== */
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        function playSound(type) {
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const t = audioCtx.currentTime;
+                if (type === 'place') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(210, t);
+                    osc.frequency.exponentialRampToValueAtTime(380, t + 0.08);
+                    gain.gain.setValueAtTime(0.12, t);
+                    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.09);
+                    osc.start(t); osc.stop(t + 0.09);
+                } else if (type === 'break') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(240, t);
+                    osc.frequency.exponentialRampToValueAtTime(75, t + 0.12);
+                    gain.gain.setValueAtTime(0.12, t);
+                    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.13);
+                    osc.start(t); osc.stop(t + 0.13);
+                } else if (type === 'coin') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, t);
+                    osc.frequency.setValueAtTime(1320, t + 0.07);
+                    gain.gain.setValueAtTime(0.15, t);
+                    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.24);
+                    osc.start(t); osc.stop(t + 0.24);
+                } else if (type === 'jump') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(260, t);
+                    osc.frequency.exponentialRampToValueAtTime(520, t + 0.14);
+                    gain.gain.setValueAtTime(0.11, t);
+                    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+                    osc.start(t); osc.stop(t + 0.15);
+                } else if (type === 'vehicle') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(95, t);
+                    osc.frequency.linearRampToValueAtTime(170, t + 0.2);
+                    gain.gain.setValueAtTime(0.09, t);
+                    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.22);
+                    osc.start(t); osc.stop(t + 0.22);
+                }
+            } catch (e) {}
+        }
+
+        function playHorn() {
+            try {
+                initAudio();
+                const freqs = activeVehicle === tuktuk ? [520, 650] : [330, 415];
+                freqs.forEach(f => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.value = f;
+                    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.005, audioCtx.currentTime + 0.28);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.28);
+                });
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           2. إعداد مشهد Three.js - أجواء بغداد الدافئة
+        ========================================================== */
+        const container = document.getElementById('game-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#87CEEB');
+        scene.fog = new THREE.Fog('#87CEEB', 48, 138);
+
+        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 220);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight('#fff8eb', 0.78);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight('#fff2cc', 0.92);
+        sunLight.position.set(42, 68, 35);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        sunLight.shadow.camera.near = 10;
+        sunLight.shadow.camera.far = 160;
+        sunLight.shadow.camera.left = -60;
+        sunLight.shadow.camera.right = 60;
+        sunLight.shadow.camera.top = 60;
+        sunLight.shadow.camera.bottom = -60;
+        scene.add(sunLight);
+
+        let isNight = false;
+        function toggleDayNight() {
+            isNight = !isNight;
+            const btn = document.getElementById('daynight-btn');
+            if (isNight) {
+                scene.background = new THREE.Color('#0c1426');
+                scene.fog.color.set('#0c1426');
+                ambientLight.intensity = 0.30;
+                sunLight.intensity = 0.25;
+                sunLight.color.set('#93c5fd');
+                btn.textContent = '☀️';
+            } else {
+                scene.background = new THREE.Color('#87CEEB');
+                scene.fog.color.set('#87CEEB');
+                ambientLight.intensity = 0.78;
+                sunLight.intensity = 0.92;
+                sunLight.color.set('#fff2cc');
+                btn.textContent = '🌙';
+            }
+            playSound('place');
+        }
+
+        /* =========================================================
+           3. بناء مدينة بغداد (مباني حجرية + شناشيل + قبة ذهبية + نخيل + أعلام)
+        ========================================================== */
+        // أرضية رملية وحجرية بغدادية دافئة
+        const ground = new THREE.Mesh(
+            new THREE.BoxGeometry(130, 1, 130),
+            new THREE.MeshLambertMaterial({ color: '#d9c49f' })
+        );
+        ground.position.y = -0.5;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // الشوارع الإسفلتية المتقاطعة
+        const roadMat = new THREE.MeshLambertMaterial({ color: '#3b4252' });
+        const lineMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+        const sidewalkMat = new THREE.MeshLambertMaterial({ color: '#e5d3b3' });
+
+        const roadX = new THREE.Mesh(new THREE.BoxGeometry(130, 0.08, 12), roadMat);
+        roadX.position.y = 0.02; roadX.receiveShadow = true; scene.add(roadX);
+
+        const roadZ = new THREE.Mesh(new THREE.BoxGeometry(12, 0.08, 130), roadMat);
+        roadZ.position.y = 0.02; roadZ.receiveShadow = true; scene.add(roadZ);
+
+        for (let i = -56; i <= 56; i += 6) {
+            if (Math.abs(i) < 7) continue;
+            const dx = new THREE.Mesh(new THREE.BoxGeometry(3, 0.1, 0.35), lineMat);
+            dx.position.set(i, 0.03, 0); scene.add(dx);
+            const dz = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.1, 3), lineMat);
+            dz.position.set(0, 0.03, i); scene.add(dz);
+        }
+
+        [-7.5, 7.5].forEach(p => {
+            const sx = new THREE.Mesh(new THREE.BoxGeometry(130, 0.15, 3), sidewalkMat);
+            sx.position.set(0, 0.05, p); sx.receiveShadow = true; scene.add(sx);
+            const sz = new THREE.Mesh(new THREE.BoxGeometry(3, 0.15, 130), sidewalkMat);
+            sz.position.set(p, 0.05, 0); sz.receiveShadow = true; scene.add(sz);
+        });
+
+        // دالة بناء بيت بغدادي تراثي مع شناشيل خشبية
+        const wavyFlags = [];
+        function createBaghdadBuilding(x, z, w, h, d, wallColor, addFlag = false) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            const wall = new THREE.Mesh(
+                new THREE.BoxGeometry(w, h, d),
+                new THREE.MeshLambertMaterial({ color: wallColor })
+            );
+            wall.position.y = h / 2;
+            wall.castShadow = true;
+            wall.receiveShadow = true;
+            group.add(wall);
+
+            // إطار علوي للسطح
+            const cornice = new THREE.Mesh(
+                new THREE.BoxGeometry(w + 0.6, 0.8, d + 0.6),
+                new THREE.MeshLambertMaterial({ color: '#b58457' })
+            );
+            cornice.position.y = h + 0.2;
+            group.add(cornice);
+
+            // شناشيل خشبية بارزة (Traditional Mashrabiya Balcony)
+            const woodMat = new THREE.MeshLambertMaterial({ color: '#6b4226' });
+            const shanasheel = new THREE.Mesh(new THREE.BoxGeometry(w * 0.6, 3.6, 1.8), woodMat);
+            shanasheel.position.set(0, h * 0.62, d / 2 + 0.7);
+            shanasheel.castShadow = true;
+            group.add(shanasheel);
+
+            const shanasheelBack = shanasheel.clone();
+            shanasheelBack.position.z = -d / 2 - 0.7;
+            group.add(shanasheelBack);
+
+            // نوافذ دافئة مضاءة
+            const winMat = new THREE.MeshBasicMaterial({ color: '#fde68a' });
+            for (let wx = -w * 0.18; wx <= w * 0.18; wx += w * 0.18) {
+                const win = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 0.15), winMat);
+                win.position.set(wx, h * 0.62, d / 2 + 1.6);
+                group.add(win);
+            }
+
+            if (addFlag) {
+                const pole = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.08, 0.08, 5, 8),
+                    new THREE.MeshLambertMaterial({ color: '#e2e8f0' })
+                );
+                pole.position.set(w / 2 - 1.5, h + 2.5, d / 2 - 1.5);
+                group.add(pole);
+
+                const flagGroup = new THREE.Group();
+                flagGroup.position.set(w / 2 - 0.4, h + 4.1, d / 2 - 1.5);
+                const rStripe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.48, 0.08), new THREE.MeshBasicMaterial({ color: '#dc2626' }));
+                rStripe.position.y = 0.48;
+                const wStripe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.48, 0.08), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+                const gDot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.1), new THREE.MeshBasicMaterial({ color: '#16a34a' }));
+                const bStripe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.48, 0.08), new THREE.MeshBasicMaterial({ color: '#111827' }));
+                bStripe.position.y = -0.48;
+                flagGroup.add(rStripe, wStripe, gDot, bStripe);
+                group.add(flagGroup);
+                wavyFlags.push(flagGroup);
+            }
+
+            scene.add(group);
+        }
+
+        createBaghdadBuilding(-21, -21, 12, 13, 12, '#e2be8a', true);
+        createBaghdadBuilding(22, -21, 14, 11, 12, '#d9b382', true);
+        createBaghdadBuilding(-22, 22, 12, 15, 13, '#cfa374', false);
+        createBaghdadBuilding(21, 22, 12, 12, 12, '#e6c89c', true);
+        createBaghdadBuilding(-40, -18, 11, 14, 11, '#d8b48a', false);
+        createBaghdadBuilding(40, 18, 11, 16, 11, '#deb887', false);
+
+        // جامع بغدادي بقبة ذهبية ومئذنة شامخة في الأفق
+        function createGoldenMosque(x, z) {
+            const g = new THREE.Group();
+            g.position.set(x, 0, z);
+
+            const base = new THREE.Mesh(
+                new THREE.BoxGeometry(22, 10, 16),
+                new THREE.MeshLambertMaterial({ color: '#e6cfa8' })
+            );
+            base.position.y = 5;
+            base.castShadow = true;
+            g.add(base);
+
+            const goldMat = new THREE.MeshLambertMaterial({ color: '#facc15', emissive: '#ca8a04', emissiveIntensity: 0.25 });
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(6.2, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), goldMat);
+            dome.position.y = 10;
+            g.add(dome);
+
+            const minaret = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.1, 1.4, 24, 12),
+                new THREE.MeshLambertMaterial({ color: '#d4b483' })
+            );
+            minaret.position.set(11, 12, 5);
+            g.add(minaret);
+
+            const minCap = new THREE.Mesh(new THREE.ConeGeometry(1.5, 4, 12), goldMat);
+            minCap.position.set(11, 26, 5);
+            g.add(minCap);
+
+            scene.add(g);
+        }
+        createGoldenMosque(0, -48);
+
+        // نخيل عراقي باسق
+        function createPalmTree(x, z) {
+            const g = new THREE.Group();
+            g.position.set(x, 0, z);
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.52, 9.5, 8),
+                new THREE.MeshLambertMaterial({ color: '#8b5e34' })
+            );
+            trunk.position.y = 4.75;
+            trunk.castShadow = true;
+            g.add(trunk);
+
+            const leafMat = new THREE.MeshLambertMaterial({ color: '#2d6a4f' });
+            for (let i = 0; i < 6; i++) {
+                const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.22, 4.4), leafMat);
+                leaf.position.set(0, 9.6, 0);
+                leaf.rotation.y = (i * Math.PI) / 3;
+                leaf.rotation.x = 0.28;
+                g.add(leaf);
+            }
+            scene.add(g);
+        }
+        [[-11,-12],[11,-12],[-11,12],[11,12],[-30,-30],[30,-30],[-30,30],[30,30],[16,-36],[-16,-36]].forEach(([x,z]) => createPalmTree(x,z));
+
+        // عربة شاي وصمون عراقية (Chai & Samoon Cart)
+        function createChaiCart(x, z) {
+            const c = new THREE.Group();
+            c.position.set(x, 0, z);
+            const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.8, 1.8), new THREE.MeshLambertMaterial({ color: '#0284c7' }));
+            body.position.y = 1.3; body.castShadow = true; c.add(body);
+            const awning = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 2.4), new THREE.MeshLambertMaterial({ color: '#ef4444' }));
+            awning.position.y = 3.6; c.add(awning);
+            [[-1.4, -0.8], [1.4, -0.8], [-1.4, 0.8], [1.4, 0.8]].forEach(([px, pz]) => {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.8), new THREE.MeshLambertMaterial({ color: '#f8fafc' }));
+                pole.position.set(px, 2.8, pz); c.add(pole);
+            });
+            // صمون ذهبي فوق العربة
+            const samoonMat = new THREE.MeshLambertMaterial({ color: '#f59e0b' });
+            for (let i = -1; i <= 1; i += 0.65) {
+                const s = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 0.7), samoonMat);
+                s.position.set(i, 2.35, 0); c.add(s);
+            }
+            // عجلتان
+            const wh = new THREE.CylinderGeometry(0.5, 0.5, 0.25, 12);
+            const whMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+            [-1.1, 1.1].forEach(wx => {
+                const w = new THREE.Mesh(wh, whMat);
+                w.rotation.z = Math.PI / 2; w.position.set(wx, 0.5, 0.9); c.add(w);
+            });
+            scene.add(c);
+        }
+        createChaiCart(-10.5, 11);
+
+        // العملات الذهبية
+        const coins = [];
+        const coinGeo = new THREE.CylinderGeometry(0.7, 0.7, 0.25, 16);
+        const coinMat = new THREE.MeshLambertMaterial({ color: '#facc15', emissive: '#ca8a04', emissiveIntensity: 0.4 });
+        [[0,1.2,-10],[0,1.2,-22],[10,1.2,0],[22,1.2,0],[-10,1.2,0],[-22,1.2,0],[0,1.2,12],[0,1.2,24],[12,1.2,-16],[-12,1.2,16],[26,1.2,10],[-26,1.2,-10]].forEach(([x,y,z]) => {
+            const c = new THREE.Mesh(coinGeo, coinMat);
+            c.rotation.z = Math.PI / 2; c.position.set(x,y,z);
+            scene.add(c); coins.push(c);
+        });
+
+        /* =========================================================
+           4. نظام بناء وتكسير بلوكات ماين كرافت
+        ========================================================== */
+        const blockTypes = [
+            { name: 'طابوق بغدادي', color: '#d4a373', transparent: false },
+            { name: 'خشب شناشيل', color: '#7f4f24', transparent: false },
+            { name: 'عشب أخضر', color: '#40916c', transparent: false },
+            { name: 'ذهب القبة', color: '#facc15', transparent: false },
+            { name: 'ماء / زجاج', color: '#38bdf8', transparent: true, opacity: 0.58 }
+        ];
+        let selectedBlockIdx = 0;
+        const placedBlocks = [];
+        const blockGeo = new THREE.BoxGeometry(2, 2, 2);
+
+        function selectBlock(idx) {
+            selectedBlockIdx = idx;
+            document.querySelectorAll('.block-dot').forEach((el, i) => {
+                el.classList.toggle('selected', i === idx);
+            });
+            showToast(`بلوكة: ${blockTypes[idx].name}`);
+            playSound('place');
+        }
+
+        function getFrontGridPos() {
+            const fx = haessn.position.x + Math.sin(haessn.rotation.y) * 3.2;
+            const fz = haessn.position.z + Math.cos(haessn.rotation.y) * 3.2;
+            return { x: Math.round(fx / 2) * 2, y: 1, z: Math.round(fz / 2) * 2 };
+        }
+
+        function placeBlockInFront() {
+            if (activeVehicle) { showToast('انزل من المركبة أولاً للبناء!'); return; }
+            const pos = getFrontGridPos();
+            let targetY = 1;
+            for (const b of placedBlocks) {
+                if (Math.abs(b.position.x - pos.x) < 0.5 && Math.abs(b.position.z - pos.z) < 0.5) {
+                    if (b.position.y >= targetY) targetY = b.position.y + 2;
+                }
+            }
+            const bt = blockTypes[selectedBlockIdx];
+            const mat = new THREE.MeshLambertMaterial({ color: bt.color, transparent: !!bt.transparent, opacity: bt.opacity || 1 });
+            const block = new THREE.Mesh(blockGeo, mat);
+            block.position.set(pos.x, targetY, pos.z);
+            block.castShadow = !bt.transparent;
+            block.receiveShadow = true;
+            scene.add(block);
+            placedBlocks.push(block);
+            playSound('place');
+        }
+
+        function breakBlockInFront() {
+            if (activeVehicle) { showToast('انزل من المركبة أولاً للتكسير!'); return; }
+            const pos = getFrontGridPos();
+            let foundIdx = -1, bestDist = 4.5;
+            placedBlocks.forEach((b, i) => {
+                const d = Math.hypot(b.position.x - pos.x, b.position.z - pos.z);
+                if (d < bestDist) { bestDist = d; foundIdx = i; }
+            });
+            if (foundIdx !== -1) {
+                scene.remove(placedBlocks[foundIdx]);
+                placedBlocks.splice(foundIdx, 1);
+                playSound('break');
+                showToast('تم تكسير البلوكة ⛏️');
+            } else {
+                showToast('لا توجد بلوكة قريبة أمامك');
+            }
+        }
+
+        /* =========================================================
+           5. دالة إنشاء شخصية (حسن + شخصيات عراقية NPCs)
+        ========================================================== */
+        function createHumanoid(shirtColor, pantsColor, hairColor, skinColor = '#f2c19b', scale = 1.0) {
+            const g = new THREE.Group();
+            const legGeo = new THREE.BoxGeometry(0.42, 0.88, 0.42);
+            const pMat = new THREE.MeshLambertMaterial({ color: pantsColor });
+            const shoeMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+
+            const leftLeg = new THREE.Group(); leftLeg.position.set(-0.24, 0.9, 0);
+            const ll = new THREE.Mesh(legGeo, pMat); ll.position.y = -0.44; ll.castShadow = true;
+            const ls = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.56), shoeMat); ls.position.set(0, -0.82, 0.08);
+            leftLeg.add(ll, ls); g.add(leftLeg);
+
+            const rightLeg = new THREE.Group(); rightLeg.position.set(0.24, 0.9, 0);
+            const rl = new THREE.Mesh(legGeo, pMat); rl.position.y = -0.44; rl.castShadow = true;
+            const rs = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.56), shoeMat); rs.position.set(0, -0.82, 0.08);
+            rightLeg.add(rl, rs); g.add(rightLeg);
+
+            const sMat = new THREE.MeshLambertMaterial({ color: shirtColor });
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.08, 0.56), sMat);
+            torso.position.y = 1.44; torso.castShadow = true; g.add(torso);
+
+            const armGeo = new THREE.BoxGeometry(0.34, 0.86, 0.34);
+            const skMat = new THREE.MeshLambertMaterial({ color: skinColor });
+
+            const leftArm = new THREE.Group(); leftArm.position.set(-0.68, 1.88, 0);
+            const la = new THREE.Mesh(armGeo, sMat); la.position.y = -0.38; la.castShadow = true;
+            const lh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.3), skMat); lh.position.y = -0.8;
+            leftArm.add(la, lh); g.add(leftArm);
+
+            const rightArm = new THREE.Group(); rightArm.position.set(0.68, 1.88, 0);
+            const ra = new THREE.Mesh(armGeo, sMat); ra.position.y = -0.38; ra.castShadow = true;
+            const rh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.3), skMat); rh.position.y = -0.8;
+            rightArm.add(ra, rh); g.add(rightArm);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.92), skMat);
+            head.position.y = 2.46; head.castShadow = true; g.add(head);
+
+            const hMat = new THREE.MeshLambertMaterial({ color: hairColor });
+            const hairTop = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.4, 1.02), hMat);
+            hairTop.position.set(0, 2.9, -0.02); g.add(hairTop);
+
+            const eyeMat = new THREE.MeshBasicMaterial({ color: '#111827' });
+            const eL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.08), eyeMat); eL.position.set(-0.2, 2.48, 0.46);
+            const eR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.08), eyeMat); eR.position.set(0.2, 2.48, 0.46);
+            g.add(eL, eR);
+
+            g.scale.setScalar(scale);
+            g.userData = { leftLeg, rightLeg, leftArm, rightArm, walkCycle: Math.random() * 10 };
+            return g;
+        }
+
+        // اللاعب الرئيسي: حسن
+        const haessn = createHumanoid('#c7a684', '#335c85', '#4a2e1b', '#f2c19b', 1.0);
+        haessn.position.set(0, 0, 8);
+        scene.add(haessn);
+
+        // شخصيات بغدادية متحركة (أطفال، شباب، بائعين)
+        const npcs = [];
+        const npcSpecs = [
+            { x: -8, z: -10, dir: 0.05, axis: 'z', shirt: '#ec4899', pants: '#3b82f6', hair: '#2b180c', scale: 0.72 },
+            { x: 9, z: 12, dir: -0.05, axis: 'z', shirt: '#0ea5e9', pants: '#1e293b', hair: '#1f2937', scale: 0.74 },
+            { x: -16, z: 8, dir: 0.04, axis: 'x', shirt: '#f8fafc', pants: '#475569', hair: '#e5e7eb', scale: 1.0 },
+            { x: 14, z: -8, dir: -0.04, axis: 'x', shirt: '#10b981', pants: '#334155', hair: '#3b2314', scale: 0.96 },
+            { x: -9, z: 18, dir: 0.045, axis: 'z', shirt: '#f59e0b', pants: '#1e3a8a', hair: '#2b180c', scale: 0.85 },
+            { x: 12, z: 22, dir: -0.04, axis: 'x', shirt: '#8b5cf6', pants: '#0f172a', hair: '#1c1917', scale: 0.92 }
+        ];
+        npcSpecs.forEach(s => {
+            const npc = createHumanoid(s.shirt, s.pants, s.hair, '#f2c19b', s.scale);
+            npc.position.set(s.x, 0, s.z);
+            npc.userData.dir = s.dir;
+            npc.userData.axis = s.axis;
+            scene.add(npc);
+            npcs.push(npc);
+        });
+
+        /* =========================================================
+           6. المركبات: تكتك عراقي (أخضر وأصفر) + سيارة رياضية حمراء
+        ========================================================== */
+        // التكتك العراقي
+        const tuktuk = new THREE.Group();
+        const ttGreen = new THREE.MeshLambertMaterial({ color: '#15803d' });
+        const ttYellow = new THREE.MeshLambertMaterial({ color: '#facc15' });
+        const ttBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.3, 3.4), ttGreen);
+        ttBase.position.y = 0.95; ttBase.castShadow = true; tuktuk.add(ttBase);
+        const ttRoof = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.35, 3.3), ttYellow);
+        ttRoof.position.y = 2.45; ttRoof.castShadow = true; tuktuk.add(ttRoof);
+        const ttWind = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.9, 0.15), new THREE.MeshLambertMaterial({ color: '#bae6fd', transparent: true, opacity: 0.65 }));
+        ttWind.position.set(0, 1.95, 1.55); tuktuk.add(ttWind);
+        const ttWheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.35, 14);
+        const ttWheelMat = new THREE.MeshLambertMaterial({ color: '#0f172a' });
+        [[0, 0.45, 1.4], [-1.05, 0.45, -1.1], [1.05, 0.45, -1.1]].forEach(([wx, wy, wz]) => {
+            const w = new THREE.Mesh(ttWheelGeo, ttWheelMat);
+            w.rotation.z = Math.PI / 2; w.position.set(wx, wy, wz); tuktuk.add(w);
+        });
+        tuktuk.position.set(-3.2, 0, 1.5);
+        tuktuk.userData = { name: 'التكتك العراقي', icon: '🛺', maxSpeed: 0.56 };
+        scene.add(tuktuk);
+
+        // السيارة الرياضية الحمراء
+        const car = new THREE.Group();
+        const carBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 5.1), new THREE.MeshLambertMaterial({ color: '#ef4444' }));
+        carBase.position.y = 0.85; carBase.castShadow = true; car.add(carBase);
+        const carCab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 2.5), new THREE.MeshLambertMaterial({ color: '#1e293b' }));
+        carCab.position.set(0, 1.65, -0.2); carCab.castShadow = true; car.add(carCab);
+        const whGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.45, 16);
+        [[-1.3, 0.55, 1.55], [1.3, 0.55, 1.55], [-1.3, 0.55, -1.55], [1.3, 0.55, -1.55]].forEach(([wx, wy, wz]) => {
+            const w = new THREE.Mesh(whGeo, ttWheelMat);
+            w.rotation.z = Math.PI / 2; w.position.set(wx, wy, wz); car.add(w);
+        });
+        car.position.set(3.4, 0, -4);
+        car.userData = { name: 'السيارة الرياضية', icon: '🏎️', maxSpeed: 0.78 };
+        scene.add(car);
+
+        /* =========================================================
+           7. نظام التحكم العصري (Virtual Analog Joystick + Keyboard)
+        ========================================================== */
+        let gameStarted = false;
+        let activeVehicle = null;
+        let cash = 0, velY = 0, onGround = true, speed = 0;
+
+        const joyState = { x: 0, y: 0 };
+        const keys = { up: false, down: false, left: false, right: false, jump: false };
+
+        const joyBase = document.getElementById('joystick-base');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyActive = false, joyId = null;
+
+        function updateJoystick(clientX, clientY) {
+            const rect = joyBase.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const maxR = rect.width / 2 - 20;
+            let dx = clientX - cx;
+            let dy = clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+            }
+            joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            joyState.x = dx / maxR;
+            joyState.y = dy / maxR;
+        }
+        function resetJoystick() {
+            joyActive = false; joyId = null;
+            joyKnob.style.transform = 'translate(-50%, -50%)';
+            joyState.x = 0; joyState.y = 0;
+        }
+
+        joyBase.addEventListener('touchstart', e => {
+            e.preventDefault();
+            const t = e.changedTouches[0];
+            joyActive = true; joyId = t.identifier;
+            updateJoystick(t.clientX, t.clientY);
+        }, { passive: false });
+        joyBase.addEventListener('touchmove', e => {
+            if (!joyActive) return;
+            e.preventDefault();
+            for (const t of e.changedTouches) {
+                if (t.identifier === joyId) updateJoystick(t.clientX, t.clientY);
+            }
+        }, { passive: false });
+        joyBase.addEventListener('touchend', resetJoystick);
+        joyBase.addEventListener('touchcancel', resetJoystick);
+
+        // دعم الماوس للـ Joystick أيضاً على الحاسوب
+        joyBase.addEventListener('mousedown', e => { joyActive = true; updateJoystick(e.clientX, e.clientY); });
+        window.addEventListener('mousemove', e => { if (joyActive) updateJoystick(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', () => { if (joyActive) resetJoystick(); });
+
+        // زر القفز
+        const jumpBtn = document.getElementById('btn-jump');
+        jumpBtn.addEventListener('touchstart', e => { e.preventDefault(); keys.jump = true; jumpBtn.classList.add('active-press'); }, { passive: false });
+        jumpBtn.addEventListener('touchend', () => { keys.jump = false; jumpBtn.classList.remove('active-press'); });
+        jumpBtn.addEventListener('mousedown', () => { keys.jump = true; });
+        jumpBtn.addEventListener('mouseup', () => { keys.jump = false; });
+
+        window.addEventListener('keydown', e => {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = true;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+            if (e.key === ' ') keys.jump = true;
+            if (e.key === 'e' || e.key === 'E') toggleVehicle();
+            if (e.key === 'b' || e.key === 'B') placeBlockInFront();
+            if (e.key === 'x' || e.key === 'X') breakBlockInFront();
+            if (e.key >= '1' && e.key <= '5') selectBlock(parseInt(e.key) - 1);
+        });
+        window.addEventListener('keyup', e => {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = false;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+            if (e.key === ' ') keys.jump = false;
+        });
+
+        function showToast(msg) {
+            const t = document.getElementById('toast-msg');
+            t.textContent = msg;
+            t.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2200);
+        }
+
+        function startGame() {
+            initAudio();
+            gameStarted = true;
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            showToast('أهلاً بك في بغداد يا حسن! 🇮🇶');
+        }
+
+        function toggleVehicle() {
+            if (!activeVehicle) {
+                const dTT = haessn.position.distanceTo(tuktuk.position);
+                const dCar = haessn.position.distanceTo(car.position);
+                let target = null;
+                if (dTT < 6.5 && dTT <= dCar) target = tuktuk;
+                else if (dCar < 6.5) target = car;
+
+                if (target) {
+                    activeVehicle = target;
+                    haessn.visible = false;
+                    document.getElementById('vehicle-text').textContent = 'نزول';
+                    document.getElementById('vehicle-icon').textContent = '🚪';
+                    document.getElementById('mode-pill').textContent = target.userData.name;
+                    document.getElementById('horn-btn').classList.remove('hidden');
+                    playSound('vehicle');
+                    showToast(`انطلق بـ ${target.userData.name} ${target.userData.icon}`);
+                } else {
+                    showToast('اقترب من التكتك أو السيارة لتركب!');
+                }
+            } else {
+                const v = activeVehicle;
+                activeVehicle = null;
+                speed = 0;
+                haessn.visible = true;
+                haessn.position.set(v.position.x + 2.6, 0, v.position.z);
+                document.getElementById('vehicle-text').textContent = 'ركوب';
+                document.getElementById('vehicle-icon').textContent = '🛺';
+                document.getElementById('mode-pill').textContent = 'مشي في بغداد';
+                document.getElementById('horn-btn').classList.add('hidden');
+                playSound('place');
+                showToast('نزلت إلى الشارع - وضع البناء جاهز 🧱');
+            }
+        }
+
+        /* =========================================================
+           8. رادار الخريطة الدائري
+        ========================================================== */
+        const miniCanvas = document.getElementById('minimap');
+        const mCtx = miniCanvas.getContext('2d');
+        function drawMiniMap() {
+            const w = miniCanvas.width, h = miniCanvas.height;
+            mCtx.fillStyle = '#0f172a';
+            mCtx.fillRect(0, 0, w, h);
+
+            mCtx.fillStyle = '#334155';
+            mCtx.fillRect(0, h / 2 - 5, w, 10);
+            mCtx.fillRect(w / 2 - 5, 0, 10, h);
+
+            const toMap = v => (v / 130) * w + w / 2;
+
+            // العملات
+            mCtx.fillStyle = '#facc15';
+            coins.forEach(c => { mCtx.beginPath(); mCtx.arc(toMap(c.position.x), toMap(c.position.z), 2.5, 0, Math.PI * 2); mCtx.fill(); });
+            // التكتك
+            mCtx.fillStyle = '#22c55e';
+            mCtx.fillRect(toMap(tuktuk.position.x) - 3.5, toMap(tuktuk.position.z) - 3.5, 7, 7);
+            // السيارة
+            mCtx.fillStyle = '#ef4444';
+            mCtx.fillRect(toMap(car.position.x) - 3.5, toMap(car.position.z) - 3.5, 7, 7);
+            // حسن
+            const px = activeVehicle ? activeVehicle.position.x : haessn.position.x;
+            const pz = activeVehicle ? activeVehicle.position.z : haessn.position.z;
+            mCtx.fillStyle = '#38bdf8';
+            mCtx.beginPath(); mCtx.arc(toMap(px), toMap(pz), 4.5, 0, Math.PI * 2); mCtx.fill();
+            mCtx.strokeStyle = '#ffffff'; mCtx.lineWidth = 1.5; mCtx.stroke();
+        }
+
+        /* =========================================================
+           9. حلقة التحديث والرسم الرئيسية
+        ========================================================== */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // رفرفة أعلام العراق
+            const t = Date.now() * 0.004;
+            wavyFlags.forEach((f, i) => { f.rotation.y = Math.sin(t + i) * 0.22; });
+
+            // حركة الشخصيات العراقية في الشوارع
+            npcs.forEach(n => {
+                const a = n.userData.axis;
+                n.position[a] += n.userData.dir;
+                if (Math.abs(n.position[a]) > 26) n.userData.dir *= -1;
+                if (a === 'z') n.rotation.y = n.userData.dir > 0 ? 0 : Math.PI;
+                else n.rotation.y = n.userData.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+                n.userData.walkCycle += 0.14;
+                n.userData.leftLeg.rotation.x = Math.sin(n.userData.walkCycle) * 0.45;
+                n.userData.rightLeg.rotation.x = -Math.sin(n.userData.walkCycle) * 0.45;
+                n.userData.leftArm.rotation.x = -Math.sin(n.userData.walkCycle) * 0.35;
+                n.userData.rightArm.rotation.x = Math.sin(n.userData.walkCycle) * 0.35;
+            });
+
+            if (gameStarted) {
+                const moveForward = (keys.up ? 1 : 0) - (keys.down ? 1 : 0) - joyState.y;
+                const turnInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0) - joyState.x;
+
+                if (activeVehicle) {
+                    const v = activeVehicle;
+                    speed += moveForward * 0.025;
+                    speed = Math.max(-0.35, Math.min(v.userData.maxSpeed, speed));
+                    if (Math.abs(moveForward) < 0.08) speed *= 0.93;
+
+                    if (Math.abs(speed) > 0.02) {
+                        const dir = speed >= 0 ? 1 : -1;
+                        v.rotation.y += turnInput * 0.045 * dir;
+                    }
+                    v.position.x += Math.sin(v.rotation.y) * speed;
+                    v.position.z += Math.cos(v.rotation.y) * speed;
+                    v.position.x = Math.max(-56, Math.min(56, v.position.x));
+                    v.position.z = Math.max(-56, Math.min(56, v.position.z));
+                    haessn.position.copy(v.position);
+
+                    const cx = v.position.x - Math.sin(v.rotation.y) * 13;
+                    const cz = v.position.z - Math.cos(v.rotation.y) * 13;
+                    camera.position.lerp(new THREE.Vector3(cx, 7.2, cz), 0.12);
+                    camera.lookAt(v.position.x, 1.5, v.position.z);
+                } else {
+                    if (Math.abs(turnInput) > 0.08) haessn.rotation.y += turnInput * 0.055;
+                    if (Math.abs(moveForward) > 0.08) {
+                        haessn.position.x += Math.sin(haessn.rotation.y) * moveForward * 0.24;
+                        haessn.position.z += Math.cos(haessn.rotation.y) * moveForward * 0.24;
+                        haessn.userData.walkCycle += 0.22;
+                        haessn.userData.leftLeg.rotation.x = Math.sin(haessn.userData.walkCycle) * 0.62;
+                        haessn.userData.rightLeg.rotation.x = -Math.sin(haessn.userData.walkCycle) * 0.62;
+                        haessn.userData.leftArm.rotation.x = -Math.sin(haessn.userData.walkCycle) * 0.5;
+                        haessn.userData.rightArm.rotation.x = Math.sin(haessn.userData.walkCycle) * 0.5;
+                    } else {
+                        haessn.userData.leftLeg.rotation.x *= 0.8;
+                        haessn.userData.rightLeg.rotation.x *= 0.8;
+                        haessn.userData.leftArm.rotation.x *= 0.8;
+                        haessn.userData.rightArm.rotation.x *= 0.8;
+                    }
+                    haessn.position.x = Math.max(-56, Math.min(56, haessn.position.x));
+                    haessn.position.z = Math.max(-56, Math.min(56, haessn.position.z));
+
+                    if (keys.jump && onGround) {
+                        velY = 0.28; onGround = false; playSound('jump');
+                    }
+                    haessn.position.y += velY;
+                    velY -= 0.015;
+                    if (haessn.position.y <= 0) { haessn.position.y = 0; velY = 0; onGround = true; }
+
+                    const cx = haessn.position.x - Math.sin(haessn.rotation.y) * 9.2;
+                    const cz = haessn.position.z - Math.cos(haessn.rotation.y) * 9.2;
+                    camera.position.lerp(new THREE.Vector3(cx, haessn.position.y + 5.0, cz), 0.12);
+                    camera.lookAt(haessn.position.x, haessn.position.y + 2.0, haessn.position.z);
+                }
+
+                // جمع العملات الذهبية
+                const activePos = activeVehicle ? activeVehicle.position : haessn.position;
+                for (let i = coins.length - 1; i >= 0; i--) {
+                    coins[i].rotation.x += 0.04;
+                    if (activePos.distanceTo(coins[i].position) < 2.8) {
+                        scene.remove(coins[i]); coins.splice(i, 1);
+                        cash += 100;
+                        document.getElementById('cash-display').textContent = cash;
+                        playSound('coin');
+                        showToast('+100 عملة ذهبية! 🪙');
+                    }
+                }
+                drawMiniMap();
+            } else {
+                // استعراض سينمائي لبغداد في شاشة البداية
+                const ang = Date.now() * 0.00035;
+                camera.position.set(Math.cos(ang) * 28, 13, Math.sin(ang) * 28);
+                camera.lookAt(0, 3, -10);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.onload = function () {
+            animate();
+        };
+    </script>
+</body>
+</html>
